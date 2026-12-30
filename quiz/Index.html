@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #f1f4f9; color: #1d2939; }
+    main { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; }
+    h1 { margin: 0 0 4px; font-size: 24px; }
+    .muted { color: #667085; font-size: 14px; margin: 0 0 20px; }
+    .card { background: #fff; border: 1px solid #e4e7ec; border-radius: 12px; padding: 18px; margin-bottom: 14px; }
+    fieldset { min-width: 0; margin: 0 0 14px; }
+    legend { float: left; width: 100%; font-weight: bold; margin-bottom: 12px; padding: 0; line-height: 1.4; }
+    label { clear: both; display: flex; gap: 10px; align-items: center; padding: 11px 12px; margin-top: 8px;
+      border: 1px solid #e4e7ec; border-radius: 8px; cursor: pointer; }
+    label:has(input:checked) { border-color: #2563eb; background: #eff4ff; }
+    button { width: 100%; padding: 14px; font-size: 16px; font-weight: bold; color: #fff; background: #2563eb;
+      border: 0; border-radius: 8px; cursor: pointer; }
+    button:disabled { background: #98a2b3; cursor: default; }
+    .notice { background: #fffaeb; border-color: #fedf89; }
+    .error { background: #fef3f2; border-color: #fecdca; color: #b42318; }
+    .score { font-size: 40px; font-weight: bold; margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <main id="app"></main>
+
+  <script>
+    const initial = <?!= data ?>;
+    const app = document.getElementById('app');
+
+    function el(tag, props, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    }
+
+    function showError(message) {
+      app.replaceChildren(el('div', { className: 'card error' }, message));
+    }
+
+    function showQuiz(stage, questions, intro) {
+      const answers = new Array(questions.length).fill(null);
+      const button = el('button', { type: 'submit', disabled: true }, 'Submit answers');
+      const problem = el('div', { className: 'card error', hidden: true });
+
+      const cards = questions.map((q, i) => {
+        const options = q.options.map((text, j) => {
+          const radio = el('input', { type: 'radio', name: 'q' + i });
+          radio.addEventListener('change', () => {
+            answers[i] = j;
+            button.disabled = answers.includes(null);
+          });
+          return el('label', {}, radio, el('span', {}, text));
+        });
+        return el('fieldset', { className: 'card' }, el('legend', {}, (i + 1) + '. ' + q.question), ...options);
+      });
+
+      const form = el('form', {}, ...cards, problem, button);
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        button.disabled = true;
+        button.textContent = 'Submitting...';
+        problem.hidden = true;
+        google.script.run
+          .withSuccessHandler((result) => {
+            if (result.next) {
+              showQuiz(2, result.next,
+                'You scored ' + result.score + '/' + result.total + ' on the first quiz. Please complete this second quiz.');
+            } else {
+              showScore(result);
+            }
+          })
+          .withFailureHandler((error) => {
+            problem.textContent = error.message;
+            problem.hidden = false;
+            button.disabled = false;
+            button.textContent = 'Submit answers';
+          })
+          .submitQuiz(initial.attemptId, stage, answers);
+      });
+
+      app.replaceChildren(
+        el('h1', {}, stage === 1 ? 'Quiz' : 'Second quiz'),
+        el('p', { className: 'muted' }, 'Signed in as ' + initial.email),
+        el('div', { className: 'card notice' }, intro),
+        form
+      );
+      window.scrollTo(0, 0);
+    }
+
+    function showScore(result) {
+      app.replaceChildren(
+        el('div', { className: 'card' },
+          el('h1', {}, 'Submitted'),
+          el('div', { className: 'score' }, result.score + '/' + result.total),
+          el('p', { className: 'muted' }, 'Your result has been recorded. You can close this page.'))
+      );
+    }
+
+    if (initial.error) {
+      showError(initial.error);
+    } else {
+      showQuiz(1, initial.questions,
+        'Your attempt has been recorded. Closing or reloading this page before you finish leaves it flagged.');
+    }
+  </script>
+</body>
+</html>

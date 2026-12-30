@@ -1,0 +1,75 @@
+# Quiz web app (Google Sheets + Apps Script)
+
+A quiz page whose questions and results live in a Google Sheet. It is separate
+from the dashboard in `demo/`.
+
+> This repository is public. Keep real questions, answers, and results in the
+> Google Sheet only.
+
+## Requirements
+
+Google Workspace. The quiz takers must be on the same Workspace domain as the
+person who deploys it, because that is how the app can read their email address.
+With personal `@gmail.com` accounts, or accounts outside the domain, the page
+shows an error and records nothing.
+
+## Install
+
+1. Create a new Google Sheet, then open **Extensions > Apps Script**.
+2. Replace the contents of `Code.gs` with [`Code.gs`](Code.gs).
+3. Add an HTML file named `Index` (**+ > HTML**) and paste in [`Index.html`](Index.html).
+4. Save, reload the Google Sheet, and choose **Quiz > Set up sheets**. Approve
+   the permission prompt.
+5. Replace the sample rows with your questions.
+6. In Apps Script, choose **Deploy > New deployment > Web app** and set:
+   - **Execute as:** Me
+   - **Who has access:** Anyone within *your organization*
+7. Share the web app URL (it ends in `/exec`).
+
+After changing the code, use **Deploy > Manage deployments > Edit > Version: New
+version** to publish it at the same URL. Question changes in the sheet apply
+immediately.
+
+## Tabs
+
+| Tab | Contents |
+| --- | --- |
+| Question Bank | Any number of questions. 3 are drawn at random for each visit. |
+| Standard Quiz | 5–10 questions. All are asked, in sheet order. |
+| Results | One row per visit: email, scores, chosen answers, status. |
+| Flagged | Live view of the flagged rows in Results. |
+
+In both question tabs, row 1 is the header. Column A is the question, column B
+the correct answer, and columns C onward the wrong answers (at least one, any
+number). Answer order is shuffled. Incomplete rows are skipped.
+
+## Scoring
+
+| What happens | Quiz 1 | Quiz 2 | Flagged |
+| --- | --- | --- | --- |
+| Page opened, nothing submitted | 0/3 | 0/N | Yes |
+| Quiz 1 scored 2/3 or 3/3 | score | N/A | No |
+| Quiz 1 scored 0/3 or 1/3, quiz 2 not submitted | score | 0/N | Yes |
+| Quiz 2 at 60% or lower (3/5, 6/10) | score | score | Yes |
+| Quiz 2 above 60% | score | score | No |
+
+The thresholds are in `CONFIG` at the top of `Code.gs`.
+
+## Things to know
+
+- Every visit is a new attempt. Reloading draws new questions, and the abandoned
+  attempt stays flagged.
+- A person who is still taking the quiz appears in Flagged until they pass.
+- Don't type notes next to rows in Flagged; the rows move. Delete a row in
+  Results to remove a flag.
+- Correct answers are graded on the server and never sent to the browser. Anyone
+  who can open the sheet can see them, so don't share it with quiz takers.
+
+## Tests
+
+```bash
+node --test quiz/test/*.test.js
+```
+
+The tests run `Code.gs` against in-memory stand-ins for the Google services. They
+do not cover a real deployment.

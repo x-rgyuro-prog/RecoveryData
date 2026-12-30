@@ -100,5 +100,8 @@ demo/
   embed_data.py / make_sample.py / cdp_shot.py   dev/preview helpers
 ```
 
+`quiz/` is a separate Google Sheets quiz web app; see
+[`quiz/README.md`](quiz/README.md).
+
 Real data files (`demo/data.csv`, `demo/data.js`, `demo/standalone.html`) are
 git-ignored so operational data never lands in the repo.
