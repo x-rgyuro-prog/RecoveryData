@@ -19,7 +19,7 @@ shows an error and records nothing.
 2. Replace the contents of `Code.gs` with [`Code.gs`](Code.gs).
 3. Add an HTML file named `Index` (**+ > HTML**) and paste in [`Index.html`](Index.html).
 4. Save, reload the Google Sheet, and choose **Quiz > Set up sheets**. Approve
-   the permission prompt.
+   the permission prompt. Run it even if you already made the tabs yourself.
 5. Replace the sample rows with your questions.
 6. In Apps Script, choose **Deploy > New deployment > Web app** and set:
    - **Execute as:** Me
@@ -37,7 +37,7 @@ immediately.
 | Question Bank | Any number of questions. 3 are drawn at random for each visit. |
 | Standard Quiz | 5–10 questions. All are asked, in sheet order. |
 | Results | One row per visit: email, scores, chosen answers, status. |
-| Flagged | Live view of the flagged rows in Results. |
+| Flagged | Every flagged attempt, newest first, and a flag count per person. |
 
 In both question tabs, row 1 is the header. Column A is the question, column B
 the correct answer, and columns C onward the wrong answers (at least one, any
@@ -60,8 +60,11 @@ The thresholds are in `CONFIG` at the top of `Code.gs`.
 - Every visit is a new attempt. Reloading draws new questions, and the abandoned
   attempt stays flagged.
 - A person who is still taking the quiz appears in Flagged until they pass.
-- Don't type notes next to rows in Flagged; the rows move. Delete a row in
-  Results to remove a flag.
+- The script rewrites the Flagged tab on every quiz, so don't type in it. To
+  remove a flag, delete the row in Results, then choose
+  **Quiz > Refresh flagged list**.
+- Results columns A (attempt ID) and L (dealt questions and answers) are hidden.
+  The script needs both, so don't delete them.
 - Correct answers are graded on the server and never sent to the browser. Anyone
   who can open the sheet can see them, so don't share it with quiz takers.
 

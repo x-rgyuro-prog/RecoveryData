@@ -113,3 +113,56 @@ test('running setup again keeps existing questions', () => {
   app.context.setup();
   assert.strictEqual(app.sheets.get('Question Bank').rows[1][0], 'My real question');
 });
+
+function flagged(app) {
+  const rows = app.sheets.get('Flagged').rows.slice(1);
+  return {
+    attempts: rows.filter((r) => r[1]).map((r) => r.slice(1, 5)),
+    offenders: rows.filter((r) => r[6]).map((r) => r.slice(6, 8)),
+  };
+}
+
+test('the Flagged tab lists an open attempt and drops it on a pass', () => {
+  const app = setup();
+  const page = open(app);
+  assert.deepStrictEqual(flagged(app).attempts, [['driver@example.com', '0/3', '0/5', 'Quiz 1 not finished']]);
+  app.context.submitQuiz(page.attemptId, 1, answers(page.questions, 3));
+  assert.deepStrictEqual(flagged(app), { attempts: [], offenders: [] });
+});
+
+test('a failed second quiz shows on the Flagged tab', () => {
+  const app = setup();
+  const page = open(app);
+  const first = app.context.submitQuiz(page.attemptId, 1, answers(page.questions, 1));
+  app.context.submitQuiz(page.attemptId, 2, answers(first.next, 3));
+  assert.deepStrictEqual(flagged(app).attempts, [['driver@example.com', '1/3', '3/5', 'Failed quiz 2']]);
+});
+
+test('repeat offenders are counted per person, most flags first', () => {
+  const app = setup();
+  for (const email of ['once@example.com', 'often@example.com', 'often@example.com']) {
+    app.user.email = email;
+    open(app);
+  }
+  assert.deepStrictEqual(flagged(app).offenders, [['often@example.com', 2], ['once@example.com', 1]]);
+});
+
+test('a Flagged tab made by hand is filled in without running setup again', () => {
+  const app = setup();
+  app.sheets.get('Flagged').rows = [['Name', 'Date', 'Score']];
+  open(app);
+  assert.strictEqual(app.sheets.get('Flagged').rows[0][1], 'Email');
+  assert.strictEqual(flagged(app).attempts.length, 1);
+});
+
+test('the quiz still works if the Flagged tab cannot be written', () => {
+  const app = setup();
+  app.sheets.get('Flagged').clearContents = () => { throw new Error('protected'); };
+  const page = open(app);
+  assert.strictEqual(page.error, undefined);
+  assert.strictEqual(app.context.submitQuiz(page.attemptId, 1, answers(page.questions, 3)).score, 3);
+});
+
+test('setup hides the two script-only columns', () => {
+  assert.deepStrictEqual([...setup().sheets.get('Results').hidden], [1, 12]);
+});

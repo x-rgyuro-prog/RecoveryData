@@ -8,13 +8,14 @@ class Sheet {
   constructor() {
     this.rows = [];
     this.formats = {};
-    this.formula = null;
+    this.hidden = new Set();
     this.maxRows = 1000;
   }
   getLastRow() { return this.rows.length; }
   getMaxRows() { return this.maxRows; }
   insertRowsAfter(_, count) { this.maxRows += count; }
-  hideColumns() {}
+  hideColumns(column) { this.hidden.add(column); }
+  clearContents() { this.rows = []; }
   setFrozenRows() {}
   setColumnWidths() {}
   getDataRange() {
@@ -41,14 +42,6 @@ class Sheet {
       setValue: (value) => range.setValues([[value]]),
       setNumberFormat(format) { sheet.formats[`${row},${col}`] = format; return range; },
       setFontWeight: () => range,
-      setFormula(formula) { sheet.formula = formula; return range; },
-      createTextFinder: (text) => ({
-        matchEntireCell() { return this; },
-        findNext() {
-          const index = sheet.rows.findIndex((r) => r[0] === text);
-          return index < 0 ? null : { getRow: () => index + 1 };
-        },
-      }),
     };
     return range;
   }

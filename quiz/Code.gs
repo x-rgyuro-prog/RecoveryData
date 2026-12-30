@@ -24,6 +24,11 @@ const COL = {
   q2Score: 7, q2Answers: 8, q2Submitted: 9, status: 10, flagged: 11, key: 12,
 };
 
+const FLAGGED_HEADERS = ['Date', 'Email', 'Quiz 1', 'Quiz 2', 'Status'];
+const OFFENDER_HEADERS = ['Email', 'Times Flagged', 'Last Flagged'];
+// Column G, leaving F blank between the two tables on the Flagged tab.
+const OFFENDER_COL = 7;
+
 const STATUS = {
   opened: 'Quiz 1 not finished',
   passed1: 'Passed quiz 1',
@@ -33,30 +38,60 @@ const STATUS = {
 };
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('Quiz').addItem('Set up sheets', 'setup').addToUi();
+  SpreadsheetApp.getUi().createMenu('Quiz')
+    .addItem('Set up sheets', 'setup')
+    .addItem('Refresh flagged list', 'refreshFlagged')
+    .addToUi();
 }
 
-/** Creates any missing tabs. Never overwrites a tab that already has content. */
+/** Creates any missing tabs without overwriting existing questions or results. */
 function setup() {
   const questionHeaders = ['Question', 'Correct Answer', 'Wrong Answer 1', 'Wrong Answer 2', 'Wrong Answer 3'];
   createSheet_(SHEETS.bank, [questionHeaders].concat(sampleRows_('Sample bank question', 6)));
   createSheet_(SHEETS.standard, [questionHeaders].concat(sampleRows_('Sample standard question', 5)));
 
   const results = createSheet_(SHEETS.results, [RESULT_HEADERS]);
+  // Both are used by the script only: the row's ID, and the dealt questions with their answers.
+  results.hideColumns(COL.id);
   results.hideColumns(COL.key);
 
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  if (!ss.getSheetByName(SHEETS.flagged)) {
-    const flagged = ss.insertSheet(SHEETS.flagged);
-    // A live view of Results, so a flag clears itself when the user goes on to pass.
-    flagged.getRange('A1').setFormula(
-      "=QUERY(Results!A:K, \"select C, B, D, G, J where K = 'YES' order by C desc\", 1)"
-    );
-    flagged.getRange('A:A').setNumberFormat('yyyy-mm-dd hh:mm');
-    flagged.getRange('A1:E1').setFontWeight('bold');
-    flagged.setFrozenRows(1);
-    flagged.setColumnWidths(1, 5, 170);
-  }
+  refreshFlagged();
+}
+
+/**
+ * Rewrites the Flagged tab from Results: every flagged attempt, newest first,
+ * and a count per person for spotting repeat offenders.
+ */
+function refreshFlagged() {
+  withLock_(function () {
+    const results = getSheet_(SHEETS.results);
+    const rows = results.getRange(1, 1, Math.max(results.getLastRow(), 1), COL.flagged).getValues()
+      .filter(function (r) { return r[COL.flagged - 1] === 'YES'; })
+      .sort(function (a, b) { return b[COL.opened - 1] - a[COL.opened - 1]; });
+
+    const attempts = rows.map(function (r) {
+      return [COL.opened, COL.email, COL.q1Score, COL.q2Score, COL.status].map(function (col) { return r[col - 1]; });
+    });
+
+    const people = new Map();
+    rows.forEach(function (r) {
+      const email = r[COL.email - 1];
+      // Rows are newest first, so the first one seen is the latest flag.
+      if (!people.has(email)) people.set(email, [email, 0, r[COL.opened - 1]]);
+      people.get(email)[1]++;
+    });
+    const offenders = Array.from(people.values()).sort(function (a, b) { return b[1] - a[1]; });
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(SHEETS.flagged) || ss.insertSheet(SHEETS.flagged);
+    sheet.clearContents();
+    writeTable_(sheet, 1, [FLAGGED_HEADERS].concat(attempts));
+    writeTable_(sheet, OFFENDER_COL, [OFFENDER_HEADERS].concat(offenders));
+    sheet.getRange('A:A').setNumberFormat('yyyy-mm-dd hh:mm');
+    sheet.getRange('I:I').setNumberFormat('yyyy-mm-dd hh:mm');
+    sheet.setFrozenRows(1);
+    sheet.setColumnWidths(1, OFFENDER_COL + OFFENDER_HEADERS.length - 1, 150);
+  });
 }
 
 function doGet() {
@@ -81,7 +116,7 @@ function doGet() {
  */
 function submitQuiz(attemptId, stage, answers) {
   const email = currentEmail_();
-  return withLock_(function () {
+  const outcome = withLock_(function () {
     const sheet = getSheet_(SHEETS.results);
     const row = findAttemptRow_(sheet, attemptId);
     const values = sheet.getRange(row, 1, 1, RESULT_HEADERS.length).getValues()[0];
@@ -123,6 +158,17 @@ function submitQuiz(attemptId, stage, answers) {
     set(COL.flagged, flag ? 'YES' : 'NO');
     return { score: graded.score, total: quiz.length, next: null };
   });
+  tryRefreshFlagged_();
+  return outcome;
+}
+
+/** The attempt is already saved, so a problem with the Flagged tab must not stop the quiz. */
+function tryRefreshFlagged_() {
+  try {
+    refreshFlagged();
+  } catch (err) {
+    console.error('Could not update the Flagged tab: ' + err.message);
+  }
 }
 
 /** Records a zero score as soon as the page is opened, then deals the questions. */
@@ -157,6 +203,7 @@ function startAttempt_(email) {
     sheet.getRange(next, COL.q2Score).setNumberFormat('@');
     sheet.getRange(next, 1, 1, row.length).setValues([row]);
   });
+  tryRefreshFlagged_();
 
   return { attemptId: id, email: email, questions: publicQuestions_(key.quiz1) };
 }
@@ -218,11 +265,13 @@ function shuffle_(items) {
 }
 
 function findAttemptRow_(sheet, attemptId) {
-  const match = attemptId && sheet.getRange('A:A').createTextFinder(String(attemptId)).matchEntireCell(true).findNext();
-  if (!match) {
+  // Read the values directly: TextFinder can skip hidden or filtered cells.
+  const ids = sheet.getRange(1, COL.id, Math.max(sheet.getLastRow(), 1), 1).getValues();
+  const index = ids.findIndex(function (r) { return attemptId && r[0] === attemptId; });
+  if (index < 0) {
     throw new Error('Attempt not found. Reload the page to start again.');
   }
-  return match.getRow();
+  return index + 1;
 }
 
 function withLock_(fn) {
@@ -243,6 +292,20 @@ function getSheet_(name) {
     throw new Error('Missing tab "' + name + '". Run Quiz > Set up sheets.');
   }
   return sheet;
+}
+
+function writeTable_(sheet, column, rows) {
+  const last = rows.length;
+  if (last > sheet.getMaxRows()) {
+    sheet.insertRowsAfter(sheet.getMaxRows(), last - sheet.getMaxRows());
+  }
+  const range = sheet.getRange(1, column, last, rows[0].length);
+  if (column === 1) {
+    // Keep scores as text, as in Results.
+    sheet.getRange(1, 3, last, 2).setNumberFormat('@');
+  }
+  range.setValues(rows);
+  sheet.getRange(1, column, 1, rows[0].length).setFontWeight('bold');
 }
 
 function createSheet_(name, rows) {
