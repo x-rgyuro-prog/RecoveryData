@@ -12,7 +12,8 @@ const CONFIG = {
   STANDARD_MAX: 10,
 };
 
-// Tabs Slack adds rows to. Slack can't supply the time, so a timer fills it in.
+// Tabs Slack adds rows to. A timer records the time, and rewrites Date to match,
+// because the dates Slack writes don't arrive in one consistent form.
 const SLACK_TABS = ['Started', 'Answers', 'Quiz 2 Answers'];
 const TIME_FORMAT = 'yyyy-mm-dd h:mm am/pm';
 
@@ -67,10 +68,14 @@ function fillTimes_(value) {
   SLACK_TABS.forEach(function (tab) {
     const sheet = sheet_(tab);
     const rows = sheet.getDataRange().getValues();
-    const column = rows[0].indexOf('Time');
+    const time = rows[0].indexOf('Time');
+    const email = rows[0].indexOf('Email');
     for (let i = 1; i < rows.length; i++) {
-      if (rows[i][0] !== '' && !rows[i][column]) {
-        sheet.getRange(i + 1, column + 1).setValue(value).setNumberFormat(TIME_FORMAT);
+      if (rows[i][email] !== '' && !rows[i][time]) {
+        sheet.getRange(i + 1, time + 1).setValue(value).setNumberFormat(TIME_FORMAT);
+        if (typeof value !== 'string') {
+          sheet.getRange(i + 1, 1).setValue(value).setNumberFormat('yyyy-mm-dd');
+        }
       }
     }
   });
@@ -186,6 +191,8 @@ function setUpToday_() {
     day('B'), day('C'), day('D'), day('E'),
     "='Standard Form'!$H$2",
   ].forEach(function (formula, i) { sheet.getRange(2, i + 2).setFormula(formula); });
+  // Sheets formats a number worked out from TODAY() as a date.
+  sheet.getRange(2, 3).setNumberFormat('0');
 }
 
 /** One row per row of Answers. "Email" is filled only on each person's newest row. */

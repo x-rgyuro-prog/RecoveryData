@@ -183,6 +183,20 @@ test('the log shows the time once the timer has run', () => {
   assert.match(find(app, 'Log', 'a@x.com')[0].Date, /^\d{4}-\d\d-\d\d \d{1,2}:\d\d (am|pm)$/);
 });
 
+test('the timer replaces the dates Slack wrote, so Log finds the answers', () => {
+  const app = build();
+  slack.started(app, 'a@x.com');
+  slack.quiz1(app, 'a@x.com', 3);
+  app.book.getSheetByName('Started').getRange(2, 1).setValue(46387);
+  app.book.getSheetByName('Answers').getRange(2, 1).setValue(1798717834);
+  assert.strictEqual(find(app, 'Log', 'a@x.com')[0]['Quiz 1'], '0/3');
+  app.context.stampTimes();
+  const [log] = find(app, 'Log', 'a@x.com');
+  assert.strictEqual(log.Date.split(' ')[0], today(app).Date);
+  assert.strictEqual(find(app, 'Marks', 'a@x.com')[0].Date, today(app).Date);
+  assert.deepStrictEqual([log['Quiz 1'], log.Flagged], ['3/3', 'NO']);
+});
+
 test('the timer leaves a recorded time alone', () => {
   const app = build();
   slack.started(app, 'a@x.com');
