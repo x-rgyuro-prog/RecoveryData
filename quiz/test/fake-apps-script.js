@@ -50,6 +50,25 @@ class Sheet {
 function load() {
   const sheets = new Map();
   const user = { email: 'driver@example.com' };
+  const properties = {};
+  const alerts = [];
+  // What the fake Slack holds, and every call the script made to it.
+  const slack = { messages: [], users: {}, errors: {}, calls: [] };
+  const fetch = (url, options) => {
+    const method = url.split('/api/')[1];
+    slack.calls.push({ method, params: { ...options.payload }, auth: options.headers.Authorization });
+    let body = { ok: true };
+    if (slack.errors[method]) {
+      body = { ok: false, error: slack.errors[method] };
+    } else if (method === 'conversations.history') {
+      const oldest = Number(options.payload.oldest);
+      body.messages = slack.messages.filter((m) => m.channel === options.payload.channel && Number(m.ts) >= oldest);
+    } else if (method === 'users.lookupByEmail') {
+      const id = slack.users[options.payload.email];
+      body = id ? { ok: true, user: { id } } : { ok: false, error: 'users_not_found' };
+    }
+    return { getContentText: () => JSON.stringify(body) };
+  };
   const spreadsheet = {
     getSheetByName: (name) => sheets.get(name) ?? null,
     insertSheet(name) {
@@ -59,7 +78,13 @@ function load() {
     },
   };
   const context = vm.createContext({
-    SpreadsheetApp: { getActiveSpreadsheet: () => spreadsheet, flush() {} },
+    SpreadsheetApp: {
+      getActiveSpreadsheet: () => spreadsheet,
+      getUi: () => ({ alert: (text) => alerts.push(text) }),
+      flush() {},
+    },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (name) => properties[name] ?? null }) },
+    UrlFetchApp: { fetch },
     Session: { getActiveUser: () => ({ getEmail: () => user.email }) },
     Utilities: { getUuid: () => crypto.randomUUID() },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
@@ -77,8 +102,10 @@ function load() {
       },
     },
   });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'Code.gs'), 'utf8'), context);
-  return { context, sheets, user };
+  for (const file of ['Code.gs', 'Slack.gs']) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', file), 'utf8'), context);
+  }
+  return { context, sheets, user, properties, alerts, slack };
 }
 
 module.exports = { load };

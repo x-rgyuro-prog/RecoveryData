@@ -11,17 +11,20 @@ const SHEETS = {
   standard: 'Standard Quiz',
   results: 'Results',
   flagged: 'Flagged',
+  locations: 'Slack Locations',
 };
 
 const RESULT_HEADERS = [
   'Attempt ID', 'Email', 'Opened', 'Quiz 1 Score', 'Quiz 1 Answers', 'Quiz 1 Submitted',
   'Quiz 2 Score', 'Quiz 2 Answers', 'Quiz 2 Submitted', 'Status', 'Flagged', 'Answer Key',
+  'Location', 'Slack Post',
 ];
 
 // 1-based column numbers, matching RESULT_HEADERS.
 const COL = {
   id: 1, email: 2, opened: 3, q1Score: 4, q1Answers: 5, q1Submitted: 6,
   q2Score: 7, q2Answers: 8, q2Submitted: 9, status: 10, flagged: 11, key: 12,
+  location: 13, slack: 14,
 };
 
 const FLAGGED_HEADERS = ['Date', 'Email', 'Quiz 1', 'Quiz 2', 'Status'];
@@ -41,6 +44,7 @@ function onOpen() {
   SpreadsheetApp.getUi().createMenu('Quiz')
     .addItem('Set up sheets', 'setup')
     .addItem('Refresh flagged list', 'refreshFlagged')
+    .addItem('Test Slack', 'testSlack')
     .addToUi();
 }
 
@@ -50,7 +54,11 @@ function setup() {
   createSheet_(SHEETS.bank, [questionHeaders].concat(sampleRows_('Sample bank question', 6)));
   createSheet_(SHEETS.standard, [questionHeaders].concat(sampleRows_('Sample standard question', 5)));
 
+  createSheet_(SHEETS.locations, [['Location Code', 'Channel ID']]);
+
   const results = createSheet_(SHEETS.results, [RESULT_HEADERS]);
+  // Also adds any columns introduced since the tab was first created.
+  results.getRange(1, 1, 1, RESULT_HEADERS.length).setValues([RESULT_HEADERS]).setFontWeight('bold');
   // Both are used by the script only: the row's ID, and the dealt questions with their answers.
   results.hideColumns(COL.id);
   results.hideColumns(COL.key);
@@ -94,10 +102,11 @@ function refreshFlagged() {
   });
 }
 
-function doGet() {
+function doGet(e) {
   let data;
   try {
-    data = startAttempt_(currentEmail_());
+    const location = findLocation_(e && e.parameter && e.parameter.loc);
+    data = startAttempt_(currentEmail_(), location ? location.code : '');
   } catch (err) {
     data = { error: err.message };
   }
@@ -159,6 +168,9 @@ function submitQuiz(attemptId, stage, answers) {
     return { score: graded.score, total: quiz.length, next: null };
   });
   tryRefreshFlagged_();
+  if (!outcome.next) {
+    tryAnnounce_(attemptId);
+  }
   return outcome;
 }
 
@@ -172,7 +184,7 @@ function tryRefreshFlagged_() {
 }
 
 /** Records a zero score as soon as the page is opened, then deals the questions. */
-function startAttempt_(email) {
+function startAttempt_(email, location) {
   const bank = readQuestions_(SHEETS.bank);
   const standard = readQuestions_(SHEETS.standard);
   if (bank.length < CONFIG.QUIZ1_SIZE) {
@@ -190,6 +202,7 @@ function startAttempt_(email) {
   const row = [
     id, email, new Date(), '0/' + key.quiz1.length, '', '',
     '0/' + key.quiz2.length, '', '', STATUS.opened, 'YES', JSON.stringify(key),
+    location, '',
   ];
 
   withLock_(function () {
@@ -201,6 +214,7 @@ function startAttempt_(email) {
     // Plain text, or Sheets turns a score like "1/3" into a date.
     sheet.getRange(next, COL.q1Score).setNumberFormat('@');
     sheet.getRange(next, COL.q2Score).setNumberFormat('@');
+    sheet.getRange(next, COL.location).setNumberFormat('@');
     sheet.getRange(next, 1, 1, row.length).setValues([row]);
   });
   tryRefreshFlagged_();

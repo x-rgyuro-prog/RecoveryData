@@ -16,7 +16,8 @@ shows an error and records nothing.
 ## Install
 
 1. Create a new Google Sheet, then open **Extensions > Apps Script**.
-2. Replace the contents of `Code.gs` with [`Code.gs`](Code.gs).
+2. Replace the contents of `Code.gs` with [`Code.gs`](Code.gs). Add a script file
+   named `Slack` (**+ > Script**) and paste in [`Slack.gs`](Slack.gs).
 3. Add an HTML file named `Index` (**+ > HTML**) and paste in [`Index.html`](Index.html).
 4. Save, reload the Google Sheet, and choose **Quiz > Set up sheets**. Approve
    the permission prompt. Run it even if you already made the tabs yourself.
@@ -36,8 +37,9 @@ immediately.
 | --- | --- |
 | Question Bank | Any number of questions. 3 are drawn at random for each visit. |
 | Standard Quiz | 5–10 questions. All are asked, in sheet order. |
-| Results | One row per visit: email, scores, chosen answers, status. |
+| Results | One row per visit: email, scores, chosen answers, status, location. |
 | Flagged | Every flagged attempt, newest first, and a flag count per person. |
+| Slack Locations | Location code and Slack channel ID, one row per location. |
 
 In both question tabs, row 1 is the header. Column A is the question, column B
 the correct answer, and columns C onward the wrong answers (at least one, any
@@ -54,6 +56,33 @@ number). Answer order is shuffled. Incomplete rows are skipped.
 | Quiz 2 above 60% | score | score | No |
 
 The thresholds are in `CONFIG` at the top of `Code.gs`.
+
+## Slack completion posts (optional)
+
+When someone finishes, the script replies under that location's daily workflow
+message: "@name completed the quiz." Scores and pass or fail are not posted.
+
+1. At <https://api.slack.com/apps>, choose **Create New App > From scratch**.
+   Under **OAuth & Permissions > Bot Token Scopes**, add `chat:write`,
+   `channels:history`, `groups:history`, `users:read` and `users:read.email`.
+   Install the app (a Slack admin may need to approve it) and copy the **Bot User
+   OAuth Token** (`xoxb-...`).
+2. In each location's channel, type `/invite @` followed by the app's name.
+3. In Apps Script, open **Project Settings > Script properties** and add
+   `SLACK_BOT_TOKEN` with the token. Anyone who can edit the script can read it.
+4. Choose **Quiz > Set up sheets**, then fill in the **Slack Locations** tab. Use
+   short codes such as `SF` (letters, numbers, `-` and `_`). A channel ID is at
+   the bottom of the channel's details panel.
+5. In each location's workflow, add the link to the daily message: your web app
+   URL followed by `?loc=SF`, using that location's code.
+6. After the workflow has posted once, choose **Quiz > Test Slack** and approve
+   the new permission. It posts nothing.
+7. Publish a new version of the deployment.
+
+The link stays the same every day. A completion goes under the newest workflow
+message with that location's link from the last 24 hours, once per person per
+message. The plain link, without `?loc=`, still works but posts nothing. The
+**Slack Post** column in Results shows what happened for each attempt.
 
 ## Things to know
 
