@@ -21,13 +21,16 @@ changes.
 
 ## 2. Build the workflow
 
-Make one workflow per location. Try it in a test channel first.
+Make one workflow per location. Try it in a test channel first. Don't give the
+workflow the same name as the sheet: Slack may create a second spreadsheet with
+that name. Every spreadsheet step must point to your sheet.
 
 **Trigger:** When an emoji reaction is used. Pick an emoji nobody uses for
 anything else, or ordinary reactions will start the quiz.
 
 "Person" below means the person who used the reaction. Where a step needs an
-email, insert that person and choose **Email**.
+email, insert that person and choose **Email**. Left as a name, the answers won't
+match up.
 
 1. Your existing start-of-day steps.
 2. **Select a spreadsheet row**: tab `Today`, where `Key` is `TODAY`.
@@ -41,25 +44,25 @@ email, insert that person and choose **Email**.
    Email = person's email, Answer 1 to 3 from the form. Don't put Answer Key in
    any message.
 7. **Select a spreadsheet row**: tab `Marks`, where `Email` is the person's email.
-8. **Add a branch** on **Result** from step 7, with two branches.
+8. **Send a message to a person**: "You scored {Score}", then {Feedback}.
+9. **Add a branch** on **Result** from step 7, with two branches.
 
 **Branch: Result is `QUIZ2`**
 
-1. **Send a message to a person**: "You scored {Score}. Please take a second quiz."
-   with a button **Start**.
-2. **Collect info in a form**: type each question and its choices from the
-   **Standard Form** tab, in order, each with a dropdown of `A`, `B`, `C`, `D`.
+1. **Send a message to a person**: copy each question and its choices from the
+   **Standard Form** tab, in order, and add a button **Start**.
+2. **Collect info in a form**: one dropdown of `A`, `B`, `C`, `D` per question.
 3. **Add to spreadsheet**: tab `Quiz 2 Answers`. Date = Date from step 2, Email,
    Answer Key = **Standard Key** from step 2, then Answer 1 onward.
 4. **Select a spreadsheet row**: tab `Marks 2`, where `Email` is the person's email.
-5. **Send a message to a person**: Feedback from the step above.
+5. **Send a message to a person**: Score and Feedback from the step above.
 6. **Reply to a message in thread**: reply to the message that was reacted to,
-   "{person} completed their start of day workflows."
+   "{person} completed their start of day workflows." Here, leave the person as a
+   name.
 
 **Branch: Result is `PASS`**
 
-1. **Send a message to a person**: Feedback from step 7.
-2. **Reply to a message in thread**: the same reply as above.
+1. **Reply to a message in thread**: the same reply as above.
 
 Publish, then add to the daily message: "React with (your emoji) to start your
 day."
