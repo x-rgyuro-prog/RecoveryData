@@ -82,7 +82,9 @@ day."
   the bank runs out (283 questions make 94 days).
 - A person is flagged if they were sent the questions and never answered, or
   scored 0 or 1 out of 3 and didn't score above 60% on the second quiz.
-- **Log** counts the first attempt each day, so reacting again can't clear a flag.
+- **Log** scores the first answers sent each day, so a retake can't clear a flag.
+  Reacting and not answering also keeps the person flagged for that day, even if
+  they react again and answer.
 - Rebuilding reshuffles the days. Past scores don't change. If you change
   **Standard Quiz**, rebuild and retype the second Slack form.
 - The formula tabs grade up to 5,000 submissions.

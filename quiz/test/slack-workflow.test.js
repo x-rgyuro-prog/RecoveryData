@@ -133,6 +133,15 @@ test('the workflow reads the newest attempt, but a retake does not clear the fla
   assert.strictEqual(logs[0].Flagged, 'YES');
 });
 
+test('answering on a second try does not clear an unanswered first one', () => {
+  const app = build();
+  slack.started(app, 'a@x.com');
+  slack.started(app, 'a@x.com');
+  slack.quiz1(app, 'a@x.com', 3);
+  const [log] = find(app, 'Log', 'a@x.com');
+  assert.deepStrictEqual([log['Quiz 1'], log.Flagged], ['3/3', 'YES']);
+});
+
 test('deleting a submission does not break the other rows', () => {
   const app = build();
   slack.quiz1(app, 'a@x.com', 3);

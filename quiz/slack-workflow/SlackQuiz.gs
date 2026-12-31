@@ -201,17 +201,22 @@ function setUpMarks2_() {
   });
 }
 
-/** One row per person per day, counting their first attempt, so a retake can't clear a flag. */
+/**
+ * One row per person per day, scoring the first answers sent. A retake can't clear a
+ * flag, and neither can answering after leaving an earlier try unanswered.
+ */
 function setUpLog_() {
   const cell = function (column) { return 'INDEX(Started!$' + column + ':$' + column + ',ROW())'; };
   const passed = 'VALUE(LEFT($D2,1))>' + CONFIG.QUIZ1_MAX_FAILING_SCORE;
+  const all = function (column) { return column + '$2:' + column + '$' + (CONFIG.ROWS + 1); };
+  const unanswered = 'COUNTIF(' + all('$G') + ',$G2)>COUNTIF(Marks!' + all('$H') + ',$G2)';
   formulaTable_('Log', {
     'Date': '=IF($B2="","",TEXT(' + cell('A') + ',"yyyy-mm-dd"))',
     'Email': '=IF($G2="","",IF(COUNTIF($G$1:$G1,$G2)>0,"",' + cell('B') + '))',
     'Location': '=IF($B2="","",' + cell('C') + ')',
     'Quiz 1': '=IF($B2="","",IFERROR(VLOOKUP($G2,Marks!$H:$I,2,FALSE),"0/3"))',
     'Quiz 2': '=IF($B2="","",IF(' + passed + ',"N/A",IFERROR(VLOOKUP($G2,\'Marks 2\'!$H:$I,2,FALSE),"0/"&LEN(\'Standard Form\'!$H$2))))',
-    'Flagged': '=IF($B2="","",IF(' + passed + ',"NO",IF(IFERROR(VLOOKUP($G2,\'Marks 2\'!$H:$J,3,FALSE),"FAIL")="PASS","NO","YES")))',
+    'Flagged': '=IF($B2="","",IF(' + unanswered + ',"YES",IF(' + passed + ',"NO",IF(IFERROR(VLOOKUP($G2,\'Marks 2\'!$H:$J,3,FALSE),"FAIL")="PASS","NO","YES"))))',
     'Day Key': '=IFERROR(IF(' + cell('B') + '="","",TEXT(' + cell('A') + ',"yyyy-mm-dd")&"|"&' + cell('B') + '),"")',
   });
 }
