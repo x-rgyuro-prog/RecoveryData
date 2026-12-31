@@ -175,6 +175,30 @@ test('the second quiz keeps the same letters when rebuilt', () => {
   assert.strictEqual(rows(app, 'Standard Form').map((r) => r.Correct).join(''), before);
 });
 
+test('the log shows the time once the timer has run', () => {
+  const app = build();
+  slack.started(app, 'a@x.com');
+  assert.strictEqual(find(app, 'Log', 'a@x.com')[0].Date, today(app).Date);
+  app.context.stampTimes();
+  assert.match(find(app, 'Log', 'a@x.com')[0].Date, /^\d{4}-\d\d-\d\d \d{1,2}:\d\d (am|pm)$/);
+});
+
+test('the timer leaves a recorded time alone', () => {
+  const app = build();
+  slack.started(app, 'a@x.com');
+  app.book.getSheetByName('Started').getRange(2, 4).setValue(new Date(2026, 0, 1, 7, 5));
+  app.context.stampTimes();
+  assert.match(find(app, 'Log', 'a@x.com')[0].Date, / 7:05 am$/);
+});
+
+test('setup marks older rows instead of giving them the wrong time, and starts one timer', () => {
+  const app = build();
+  slack.started(app, 'a@x.com');
+  app.context.setup();
+  assert.match(find(app, 'Log', 'a@x.com')[0].Date, / not recorded$/);
+  assert.strictEqual(app.triggers.length, 1);
+});
+
 test('setting up again keeps questions and submissions', () => {
   const app = build();
   slack.quiz1(app, 'a@x.com', 2);

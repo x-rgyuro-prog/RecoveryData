@@ -114,13 +114,23 @@ class Sheet {
       clearContent() { each((r, c) => sheet.put(r, c, '')); return range; },
       setFontWeight: () => range,
       setWrap: () => range,
+      setNumberFormat: () => range,
     };
     return range;
   }
 }
 
 const dayNumber = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
-const isoDay = (value) => (typeof value === 'number' ? new Date(value * 86400000).toISOString().slice(0, 10) : value);
+const serial = (date) => dayNumber(date) + (date.getHours() * 60 + date.getMinutes()) / 1440;
+
+function formatDate(value, format) {
+  if (typeof value !== 'number') return value;
+  const date = new Date(Math.round(value * 1440) * 60000);
+  if (format === 'yyyy-mm-dd') return date.toISOString().slice(0, 10);
+  if (format !== 'h:mm am/pm') throw new Error(`unsupported format ${format}`);
+  const hour = date.getUTCHours();
+  return `${hour % 12 || 12}:${String(date.getUTCMinutes()).padStart(2, '0')} ${hour < 12 ? 'am' : 'pm'}`;
+}
 const display = (value) => (value === true ? 'TRUE' : value === false ? 'FALSE' : String(value));
 
 class Book {
@@ -139,7 +149,7 @@ class Book {
 
   value(sheet, row, col) {
     const raw = sheet.raw(row, col);
-    if (raw instanceof Date || Object.prototype.toString.call(raw) === '[object Date]') return dayNumber(raw);
+    if (raw instanceof Date || Object.prototype.toString.call(raw) === '[object Date]') return serial(raw);
     if (typeof raw !== 'string' || !raw.startsWith('=')) return raw;
     if (!this.parsed.has(raw)) this.parsed.set(raw, parse(raw));
     try {
@@ -215,7 +225,7 @@ class Book {
       case 'LEFT': return display(go(first)).slice(0, go(second));
       case 'MID': return display(go(first)).substr(go(second) - 1, go(third));
       case 'VALUE': return Number(go(first));
-      case 'TEXT': return isoDay(go(first));
+      case 'TEXT': return formatDate(go(first), go(second));
       case 'TEXTJOIN': return node.args.slice(2).map(go).filter((v) => v !== '').join(go(first));
       case 'INDEX': {
         const area = this.area(first, home);
@@ -243,7 +253,16 @@ class Book {
 function load() {
   const book = new Book();
   const alerts = [];
+  const triggers = [];
   const context = vm.createContext({
+    ScriptApp: {
+      getProjectTriggers: () => triggers,
+      newTrigger: (handler) => ({
+        timeBased: () => ({
+          everyMinutes: () => ({ create: () => triggers.push({ getHandlerFunction: () => handler }) }),
+        }),
+      }),
+    },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => book,
       getUi: () => ({ alert: (text) => alerts.push(text) }),
@@ -254,7 +273,7 @@ function load() {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'slack-workflow', 'SlackQuiz.gs'), 'utf8'), context);
   // Fewer formula rows keep the tests quick.
   vm.runInContext('CONFIG.ROWS = 30', context);
-  return { context, book, alerts };
+  return { context, book, alerts, triggers };
 }
 
 module.exports = { load, parse, columnName };

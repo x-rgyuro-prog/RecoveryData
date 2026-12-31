@@ -16,6 +16,9 @@ app. It is separate from the web quiz in the folder above.
 4. Choose **Quiz > 2. Build quizzes**.
 5. Choose **Quiz > 3. Test the sheet**. It should say "All checks passed."
 
+Slack can't record the time, so **Set up tabs** starts a timer that fills the
+**Time** column every minute. **Log** and **Flagged** show it beside the date.
+
 Set the sheet's time zone under **File > Settings**. It decides when the day
 changes.
 

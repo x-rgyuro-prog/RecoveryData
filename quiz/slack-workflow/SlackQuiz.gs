@@ -12,6 +12,10 @@ const CONFIG = {
   STANDARD_MAX: 10,
 };
 
+// Tabs Slack adds rows to. Slack can't supply the time, so a timer fills it in.
+const SLACK_TABS = ['Started', 'Answers', 'Quiz 2 Answers'];
+const TIME_FORMAT = 'yyyy-mm-dd h:mm am/pm';
+
 const LETTERS = ['A', 'B', 'C', 'D'];
 const BANK_HEADERS = ['Question', 'Correct Answer', 'Wrong Answer 1', 'Wrong Answer 2', 'Wrong Answer 3', 'Where To Study'];
 const DEFAULT_STUDY = 'the training deck for this topic';
@@ -34,11 +38,14 @@ function setup() {
   }
 
   // Written by Slack. Keep formulas off these tabs.
-  table_('Started', ['Date', 'Email', 'Location']);
-  table_('Answers', ['Date', 'Set', 'Email', 'Answer 1', 'Answer 2', 'Answer 3', 'Answer Key']);
+  table_('Started', ['Date', 'Email', 'Location', 'Time']);
+  table_('Answers', ['Date', 'Set', 'Email', 'Answer 1', 'Answer 2', 'Answer 3', 'Answer Key', 'Time']);
   const quiz2Headers = ['Date', 'Email', 'Answer Key'];
   for (let i = 1; i <= CONFIG.STANDARD_MAX; i++) quiz2Headers.push('Answer ' + i);
-  table_('Quiz 2 Answers', quiz2Headers);
+  table_('Quiz 2 Answers', quiz2Headers.concat('Time'));
+  // Rows already there arrived at an unknown time.
+  fillTimes_('not recorded');
+  startClock_();
 
   table_('Days', ['Set', 'Question 1', 'Question 2', 'Question 3', 'Answer Key', 'Note 1', 'Note 2', 'Note 3']);
   table_('Standard Form', ['Number', 'Question', 'Correct', 'Note']);
@@ -49,6 +56,33 @@ function setup() {
   setUpFlagged_();
   // TODAY() must move on even when nobody has the sheet open.
   ss.setRecalculationInterval(SpreadsheetApp.RecalculationInterval.HOUR);
+}
+
+/** Runs every minute, so each time is within about a minute of the row arriving. */
+function stampTimes() {
+  fillTimes_(new Date());
+}
+
+function fillTimes_(value) {
+  SLACK_TABS.forEach(function (tab) {
+    const sheet = sheet_(tab);
+    const rows = sheet.getDataRange().getValues();
+    const column = rows[0].indexOf('Time');
+    for (let i = 1; i < rows.length; i++) {
+      if (rows[i][0] !== '' && !rows[i][column]) {
+        sheet.getRange(i + 1, column + 1).setValue(value).setNumberFormat(TIME_FORMAT);
+      }
+    }
+  });
+}
+
+function startClock_() {
+  const running = ScriptApp.getProjectTriggers().some(function (trigger) {
+    return trigger.getHandlerFunction() === 'stampTimes';
+  });
+  if (!running) {
+    ScriptApp.newTrigger('stampTimes').timeBased().everyMinutes(1).create();
+  }
 }
 
 /** Splits the bank into sets of three, one per day, and lays out the standard quiz. */
@@ -211,7 +245,7 @@ function setUpLog_() {
   const all = function (column) { return column + '$2:' + column + '$' + (CONFIG.ROWS + 1); };
   const unanswered = 'COUNTIF(' + all('$G') + ',$G2)>COUNTIF(Marks!' + all('$H') + ',$G2)';
   formulaTable_('Log', {
-    'Date': '=IF($B2="","",TEXT(' + cell('A') + ',"yyyy-mm-dd"))',
+    'Date': '=IF($B2="","",TEXT(' + cell('A') + ',"yyyy-mm-dd")&IF(' + cell('D') + '="",""," "&TEXT(' + cell('D') + ',"h:mm am/pm")))',
     'Email': '=IF($G2="","",IF(COUNTIF($G$1:$G1,$G2)>0,"",' + cell('B') + '))',
     'Location': '=IF($B2="","",' + cell('C') + ')',
     'Quiz 1': '=IF($B2="","",IFERROR(VLOOKUP($G2,Marks!$H:$I,2,FALSE),"0/3"))',
