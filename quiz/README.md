@@ -6,6 +6,9 @@ from the dashboard in `demo/`.
 > This repository is public. Keep real questions, answers, and results in the
 > Google Sheet only.
 
+A second version runs the quiz inside Slack with Workflow Builder:
+[`slack-workflow/`](slack-workflow/README.md).
+
 ## Requirements
 
 Google Workspace. The quiz takers must be on the same Workspace domain as the
