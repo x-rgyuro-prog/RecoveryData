@@ -13,12 +13,16 @@ app. It is separate from the web quiz in the folder above.
 3. Paste your questions into **Question Bank** (from A2) and **Standard Quiz**
    (from A2, up to 10). Column F, **Where To Study**, is optional. The default for
    blank cells is on the **Settings** tab.
-4. Choose **Quiz > 2. Build quizzes**.
+4. Choose **Quiz > 2. Build quizzes**. Day 1 gets the first three questions in
+   the bank, day 2 the next three, up to 30 days.
 5. Choose **Quiz > 3. Test the sheet**. It should say "All checks passed."
 
 Slack can't record the time, so **Set up tabs** starts a timer that fills the
 **Time** column every minute. It also rewrites **Date** to match, whatever Slack
 put there. **Log** and **Flagged** show both.
+
+Day 1 is the date in **Start Date** (`Today` tab, J2). Change it to your launch
+date.
 
 Set the sheet's time zone under **File > Settings**. It decides when the day
 changes.
@@ -85,15 +89,17 @@ day."
 
 ## Things to know
 
-- Everyone gets the same three questions on a given day. The days repeat after
-  the bank runs out (283 questions make 94 days).
+- Everyone gets the same three questions on a given day, and they start over
+  after 30 days (`CONFIG.DAYS`). Only the first 90 questions are used. Weekends
+  count as days.
 - A person is flagged if they were sent the questions and never answered, or
   scored 0 or 1 out of 3 and didn't score above 60% on the second quiz.
 - **Log** scores the first answers sent each day, so a retake can't clear a flag.
   Reacting and not answering also keeps the person flagged for that day, even if
   they react again and answer.
-- Rebuilding reshuffles the days. Past scores don't change. If you change
-  **Standard Quiz**, rebuild and retype the second Slack form.
+- Rebuilding keeps each question on its day, as long as its row in the bank
+  doesn't move. It can change the order of the choices. Past scores don't change.
+  If you change **Standard Quiz**, rebuild and retype the second Slack form.
 - The formula tabs grade up to 5,000 submissions.
 - The sheet holds the answers. Don't share it with quiz takers.
 

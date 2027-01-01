@@ -3,6 +3,8 @@
 // a row arrives. Apps Script triggers don't run for rows added by Slack.
 
 const CONFIG = {
+  // Days before the questions start over, at three a day.
+  DAYS: 30,
   // How many submissions the formula tabs can grade.
   ROWS: 5000,
   // Quiz 1 scores at or below this get the second quiz.
@@ -90,7 +92,10 @@ function startClock_() {
   }
 }
 
-/** Splits the bank into sets of three, one per day, and lays out the standard quiz. */
+/**
+ * Gives each day three bank questions in sheet order, so rebuilding doesn't move
+ * them to other days, and lays out the standard quiz.
+ */
 function buildQuizzes() {
   const ui = SpreadsheetApp.getUi();
   const bank = readQuestions_('Question Bank');
@@ -100,10 +105,9 @@ function buildQuizzes() {
     return;
   }
 
-  const shuffled = shuffle_(bank);
   const days = [];
-  for (let set = 1; set * 3 <= shuffled.length; set++) {
-    const three = shuffled.slice((set - 1) * 3, set * 3).map(function (q) {
+  for (let set = 1; set <= CONFIG.DAYS && set * 3 <= bank.length; set++) {
+    const three = bank.slice((set - 1) * 3, set * 3).map(function (q) {
       return layOut_(q, Math.floor(Math.random() * (q.wrong.length + 1)));
     });
     days.push([set]
@@ -123,7 +127,14 @@ function buildQuizzes() {
   replaceRows_('Standard Form', form);
   const sheet = sheet_('Standard Form');
   sheet.getRange(1, 8, 2, 1).setValues([['Answer Key'], [form.map(function (r) { return r[2]; }).join('')]]);
-  ui.alert('Built ' + days.length + ' days of questions and a ' + form.length + '-question second quiz.');
+  let message = 'Built ' + days.length + ' days of questions and a ' + form.length + '-question second quiz.';
+  const wanted = CONFIG.DAYS * 3;
+  if (bank.length < wanted) {
+    message += ' Add ' + (wanted - bank.length) + ' more questions to reach ' + CONFIG.DAYS + ' days.';
+  } else if (bank.length > wanted) {
+    message += ' Only the first ' + wanted + ' questions in the bank are used.';
+  }
+  ui.alert(message);
 }
 
 /** Adds made-up submissions, checks the results the workflow would read, then removes them. */

@@ -64,6 +64,35 @@ test('the bank is split into one set of three per day', () => {
   assert.match(app.alerts.at(-1), /3 days of questions and a 5-question second quiz/);
 });
 
+const dayQuestions = (app) => rows(app, 'Days').filter((d) => d.Set).map((d) =>
+  [d['Question 1'], d['Question 2'], d['Question 3']].map((t) => t.split('\n')[0].slice(3)));
+
+test('90 questions make a 30-day cycle in bank order', () => {
+  const app = build(90);
+  assert.strictEqual(dayQuestions(app).length, 30);
+  assert.deepStrictEqual(dayQuestions(app)[0], ['Bank 1?', 'Bank 2?', 'Bank 3?']);
+  assert.deepStrictEqual(dayQuestions(app)[29], ['Bank 88?', 'Bank 89?', 'Bank 90?']);
+  const setOn = (days) => {
+    app.book.now = new Date(Date.now() + days * 86400000);
+    return today(app).Set;
+  };
+  assert.deepStrictEqual([0, 29, 30, 60].map(setOn), ['1', '30', '1', '1']);
+});
+
+test('a bigger bank still gives 30 days, and a smaller one says what is missing', () => {
+  const big = build(100);
+  assert.strictEqual(dayQuestions(big).length, 30);
+  assert.match(big.alerts.at(-1), /Only the first 90 questions/);
+  assert.match(build(84).alerts.at(-1), /28 days .* Add 6 more questions to reach 30 days/);
+});
+
+test('rebuilding keeps each question on its day', () => {
+  const app = build(9);
+  const before = dayQuestions(app);
+  app.context.buildQuizzes();
+  assert.deepStrictEqual(dayQuestions(app), before);
+});
+
 test('the day’s set advances daily and starts over at the end', () => {
   const app = build(9);
   const setOn = (days) => {
