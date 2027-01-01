@@ -40,28 +40,27 @@ anything else, or ordinary reactions will start the quiz.
 email, insert that person and choose **Email**. Left as a name, the answers won't
 match up.
 
-1. Your existing start-of-day steps.
-2. **Select a spreadsheet row**: tab `Today`, where `Key` is `TODAY`.
-3. **Add to spreadsheet**: tab `Started`. Date = Date from step 2, Email = person's
+1. **Select a spreadsheet row**: tab `Today`, where `Key` is `TODAY`.
+2. **Add to spreadsheet**: tab `Started`. Date = Date from step 1, Email = person's
    email, Location = type the location's name.
-4. **Send a message to a person**: Question 1, 2 and 3 from step 2, with a button
+3. **Send a message to a person**: Question 1, 2 and 3 from step 1, with a button
    **Answer**.
-5. **Collect info in a form**: three required dropdowns, "Question 1", "Question 2"
+4. **Collect info in a form**: three required dropdowns, "Question 1", "Question 2"
    and "Question 3", each with the options `A`, `B`, `C`, `D`.
-6. **Add to spreadsheet**: tab `Answers`. Date, Set and Answer Key from step 2,
+5. **Add to spreadsheet**: tab `Answers`. Date, Set and Answer Key from step 1,
    Email = person's email, Answer 1 to 3 from the form. Don't put Answer Key in
    any message.
-7. **Select a spreadsheet row**: tab `Marks`, where `Email` is the person's email.
-8. **Send a message to a person**: "You scored {Score}", then {Feedback}.
-9. **Add a branch** on **Result** from step 7, with two branches.
+6. **Select a spreadsheet row**: tab `Marks`, where `Email` is the person's email.
+7. **Send a message to a person**: "You scored {Score}", then {Feedback}.
+8. **Add a branch** on **Result** from step 6, with two branches.
 
 **Branch: Result is `QUIZ2`**
 
 1. **Send a message to a person**: copy each question and its choices from the
    **Standard Form** tab, in order, and add a button **Start**.
 2. **Collect info in a form**: one dropdown of `A`, `B`, `C`, `D` per question.
-3. **Add to spreadsheet**: tab `Quiz 2 Answers`. Date = Date from step 2, Email,
-   Answer Key = **Standard Key** from step 2, then Answer 1 onward.
+3. **Add to spreadsheet**: tab `Quiz 2 Answers`. Date = Date from step 1, Email,
+   Answer Key = **Standard Key** from step 1, then Answer 1 onward.
 4. **Select a spreadsheet row**: tab `Marks 2`, where `Email` is the person's email.
 5. **Send a message to a person**: Score and Feedback from the step above.
 6. **Reply to a message in thread**: reply to the message that was reacted to,
@@ -71,6 +70,14 @@ match up.
 **Branch: Result is `PASS`**
 
 1. **Reply to a message in thread**: the same reply as above.
+
+### Other workflows to finish first
+
+To send people through other workflows before the quiz, leave those workflows as
+they are. Between steps 2 and 3, add one **Send a message to a person** step for
+each, with two buttons: one that opens that workflow's link, and **Done**, which
+continues. The next message appears after **Done**. This doesn't check that the
+other workflow was completed.
 
 Publish, then add to the daily message: "React with (your emoji) to start your
 day."
@@ -92,7 +99,7 @@ day."
 - Everyone gets the same three questions on a given day, and they start over
   after 30 days (`CONFIG.DAYS`). Only the first 90 questions are used. Weekends
   count as days.
-- A person is flagged if they were sent the questions and never answered, or
+- A person is flagged if they started the workflow and never answered, or
   scored 0 or 1 out of 3 and didn't score above 60% on the second quiz.
 - **Log** scores the first answers sent each day, so a retake can't clear a flag.
   Reacting and not answering also keeps the person flagged for that day, even if
